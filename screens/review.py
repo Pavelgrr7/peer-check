@@ -22,7 +22,18 @@ pseudonym = st.session_state["pseudonym"]
 if st.session_state.get("lab_owner") != pseudonym:
     st.session_state["lab_for_review"] = select_lab_for_review(pseudonym, get_unreviewed_submissions())
     st.session_state["lab_owner"] = pseudonym
+    st.session_state["review_saved"] = False  # на новую работу рецензии ещё нет
 lab = st.session_state["lab_for_review"]
+
+# Рецензия на выданную работу уже сохранена: форму больше не показываем
+if st.session_state["review_saved"]:
+    st.success("Рецензия сохранена, спасибо!")
+
+    if st.button("Взять следующую работу"):
+        del st.session_state["lab_owner"]
+        st.rerun()
+
+    st.stop()
 
 # Пустая очередь
 if lab is None:
@@ -55,5 +66,5 @@ with right:
 
         else:
             add_review(lab["id"], pseudonym, ratings, comment)
-            del st.session_state["lab_owner"] #при следующем заходе рулетка выдаст новую работу
-            st.success("Рецензия сохранена, спасибо! Обнови страницу, чтобы взять следующую работу.")
+            st.session_state["review_saved"] = True
+            st.rerun()
