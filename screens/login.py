@@ -40,3 +40,4 @@ with tab_register:
             add_user(new_email, hash_password(new_password), pseudonym)
             st.session_state["pseudonym"] = pseudonym
             st.rerun()
+            
