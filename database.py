@@ -155,6 +155,27 @@ def get_student_counts(student_token: str) -> tuple[int, int]:
     conn.close()
     return (submitted_count, reviewed_count)
 
+
+# ВРЕМЕННЫЕ ЗАГЛУШКИ до задачи #17: без них экран входа падает с ImportError.
+# В #17 тела этих трёх функций заменяются настоящими запросами к таблице users.
+# Пока заглушки ничего не сохраняют: регистрация сразу выполняет вход под новым
+# псевдонимом, а вход по почте всегда отвечает «Неверная почта или пароль».
+
+def add_user(email: str, password_hash: str, pseudonym: str) -> int:
+    """ЗАГЛУШКА до #17. Пока ничего не сохраняет и возвращает 0 вместо id."""
+    return 0
+
+
+def get_user_by_email(email: str) -> dict | None:
+    """ЗАГЛУШКА до #17. Пока любую почту считает незарегистрированной: возвращает None."""
+    return None
+
+
+def pseudonym_exists(pseudonym: str) -> bool:
+    """ЗАГЛУШКА до #17. Пока любой псевдоним считает свободным: возвращает False."""
+    return False
+
+
 if __name__ == "__main__":
     init_db()
     sub_id = add_submission("Енот #100", 1, "uploads/test.pdf")
