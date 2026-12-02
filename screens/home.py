@@ -1,6 +1,5 @@
 import streamlit as st
 
-# Стилизация шапки и акцентов в стиле ТПУ
 st.markdown("""
     <style>
     .tpu-banner {
