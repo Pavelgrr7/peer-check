@@ -1,13 +1,12 @@
 """
-Наполняет базу тестовыми работами, чтобы было что проверять с первого запуска.
-Создаёт peercheck.db, таблицу submissions и каталог uploads/ с 3 демо-PDF.
+Создаёт демо-пользователей, их работы и рецензии.
 Запуск: python seed_demo_data.py
 """
-
-import sqlite3
 from pathlib import Path
+from database import (add_review, add_submission, add_user, get_user_by_email,
+                      init_db, pseudonym_exists)
+from roulette import generate_pseudonym, hash_password
 
-DB_NAME = "peercheck.db"
 UPLOADS_DIR = Path("uploads")
 
 
@@ -39,52 +38,58 @@ def create_minimal_pdf(file_path: Path, title: str, text: str) -> None:
     file_path.write_bytes(pdf.encode("ascii"))
 
 
+DEMO_PASSWORD = "demo12345"
+
+DEMO_USERS = [
+    ("anna@demo.ru", "Lab 1 (Variant 7)", "Sorting Algorithms and Complexity"),
+    ("ivan@demo.ru", "Lab 1 (Variant 4)", "Linear List Implementation in Python"),
+    ("maxim@demo.ru", "Lab 1 (Variant 12)", "Parsing and SQLite Storage"),
+]
+
+
 def seed() -> None:
-    UPLOADS_DIR.mkdir(exist_ok=True)
+    """Создаёт 3 демо-пользователей, их работы и 2 рецензии."""
+    init_db()
 
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-
-    # Та же схема, что в docs/architecture_contracts.md
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS submissions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            lab_number INTEGER NOT NULL,
-            file_path TEXT NOT NULL,
-            student_token TEXT,
-            is_reviewed INTEGER DEFAULT 0,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    cursor.execute("SELECT COUNT(*) FROM submissions")
-    count = cursor.fetchone()[0]
-    if count > 0:
-        print(f"В {DB_NAME} уже есть {count} записей, демо-данные не добавляются.")
-        conn.close()
+    if get_user_by_email(DEMO_USERS[0][0]) is not None:
+        print("Демо-данные уже есть. Чтобы создать заново, удали peercheck.db и запусти снова.")
         return
 
-    demo_labs = [
-        ("demo_ivan", 1, "demo_lab1_ivan.pdf", "Lab 1 (Variant 4)", "Linear List Implementation in Python"),
-        ("demo_anna", 1, "demo_lab1_anna.pdf", "Lab 1 (Variant 7)", "Sorting Algorithms and Complexity"),
-        ("demo_maxim", 1, "demo_lab1_maxim.pdf", "Lab 1 (Variant 12)", "Parsing and SQLite Storage"),
-    ]
+    UPLOADS_DIR.mkdir(exist_ok=True)
+    pseudonyms = []
+    lab_ids = []
+    for number, (email, title, text) in enumerate(DEMO_USERS, start=1):
 
-    for token, lab_number, filename, title, text in demo_labs:
-        target_file = UPLOADS_DIR / filename
-        create_minimal_pdf(target_file, title, text)
+        pseudonym = generate_pseudonym()
+        while pseudonym_exists(pseudonym):
+            pseudonym = generate_pseudonym()
 
-        # as_posix() даёт путь со слешем "/" и на Windows, и на Linux
-        cursor.execute(
-            "INSERT INTO submissions (student_token, lab_number, file_path) VALUES (?, ?, ?)",
-            (token, lab_number, target_file.as_posix()),
-        )
-        print(f"[OK] Добавлена работа {filename} от {token}")
+        add_user(email, hash_password(DEMO_PASSWORD), pseudonym)
 
-    conn.commit()
-    conn.close()
-    print(f"Готово: в {DB_NAME} 3 демо-работы, файлы лежат в {UPLOADS_DIR}/")
+        file_path = UPLOADS_DIR / f"demo_lab_{number}.pdf"
+        create_minimal_pdf(file_path, title, text)
 
+        lab_ids.append(add_submission(pseudonym, 1, file_path.as_posix()))
+        pseudonyms.append(pseudonym)
+        pass
+
+    add_review(
+        lab_ids[2],
+        pseudonyms[0],
+        [5, 5, 4, 5, 5],
+    "Работа выполнена качественно и аккуратно, все требования задания соблюдены, код легко читается и хорошо структурирован.",
+    )
+
+    add_review(
+        lab_ids[0],
+        pseudonyms[1],
+        [5, 4, 5, 5, 4],
+    "Отличная лабораторная работа: логика программы понятна, оформление на высоком уровне, все тесты и проверки проходят успешно.",
+    )
+
+    print(f"Пароль у всех демо-пользователей: {DEMO_PASSWORD}")
+    for (email, _, _), pseudonym in zip(DEMO_USERS, pseudonyms):
+        print(f"{email:15} -> {pseudonym}")
 
 if __name__ == "__main__":
     seed()
