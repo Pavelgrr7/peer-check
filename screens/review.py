@@ -1,6 +1,6 @@
 import streamlit as st
 from database import add_review, get_unreviewed_submissions
-from roulette import select_lab_for_review, validate_review
+from roulette import validate_review
 
 CRITERIA = [
     "1. Полнота выполнения задания (код решает задачу)",
@@ -10,61 +10,70 @@ CRITERIA = [
     "5. Наличие и осмысленность выводов",
 ]
 
-st.title("Проверить чужую работу")
+st.title("🔍 Проверить чужую работу")
 
-# Экран работает только после входа: псевдоним нужен, чтобы не выдать студенту его же работу
 if "pseudonym" not in st.session_state:
     st.info("Сначала войди на странице «Вход и регистрация».")
     st.stop()
+
 pseudonym = st.session_state["pseudonym"]
 
-# Рулетку крутим один раз и запоминаем, кому выдали работу
-if st.session_state.get("lab_owner") != pseudonym:
-    st.session_state["lab_for_review"] = select_lab_for_review(pseudonym, get_unreviewed_submissions())
-    st.session_state["lab_owner"] = pseudonym
-    st.session_state["review_saved"] = False  # на новую работу рецензии ещё нет
-lab = st.session_state["lab_for_review"]
+# Шаг схемы: «Список лабораторных работ, открытых к проверке»
+all_submissions = get_unreviewed_submissions()
+available_labs = [sub for sub in all_submissions if sub["author_token"] != pseudonym]
 
-# Рецензия на выданную работу уже сохранена: форму больше не показываем
-if st.session_state["review_saved"]:
-    st.success("Рецензия сохранена, спасибо!")
-
-    if st.button("Взять следующую работу"):
-        del st.session_state["lab_owner"]
-        st.rerun()
-
+if not available_labs:
+    st.info("Сейчас нет доступных чужих работ для проверки. Загляни позже!")
+    if st.button("🏠 Перейти на главную"):
+        st.switch_page("screens/home.py")
     st.stop()
 
-# Пустая очередь
-if lab is None:
-    st.info("Чужих работ на проверку пока нет, загляни позже")
+# Шаг схемы: «Выбрать лабу для проверки»
+selected_lab = st.selectbox(
+    "Выберите лабораторную работу из списка открытых к проверке:",
+    options=available_labs,
+    format_func=lambda sub: f"Работа #{sub['id']} — Лабораторная №{sub['lab_number']} (автор: {sub['author_token']})"
+)
 
-    if st.button("Проверить ещё раз"):
-        del st.session_state["lab_owner"]
-        st.rerun()
+st.divider()
 
-    st.stop()
+# Шаг схемы: «Содержимое лабы, список критериев оценки»
+col_pdf, col_form = st.columns([1.2, 1], gap="large")
 
-# Сплит-экран
-st.subheader(f"Лабораторная №{lab['lab_number']}")
-left, right = st.columns([3, 2])  # слева 60% ширины, справа 40%
+with col_pdf:
+    st.subheader("📄 Содержимое лабораторной")
+    st.caption(f"Файл: {selected_lab['file_path']}")
+    try:
+        st.pdf(selected_lab["file_path"])
+    except Exception:
+        with open(selected_lab["file_path"], "rb") as f:
+            st.download_button(
+                "📥 Скачать PDF-отчёт для просмотра",
+                data=f.read(),
+                file_name=f"lab_{selected_lab['lab_number']}.pdf",
+                mime="application/pdf"
+            )
 
-with left:
-    st.pdf(lab["file_path"], height=700)
+with col_form:
+    st.subheader("📝 Критерии оценки")
+    scores = []
+    for crit in CRITERIA:
+        val = st.slider(crit, min_value=1, max_value=5, value=3, key=f"crit_{selected_lab['id']}_{crit}")
+        scores.append(val)
 
-with right:
-    ratings = []
-    for criterion in CRITERIA:
-        ratings.append(st.slider(criterion, 1, 5, 5))
-    comment = st.text_area("Комментарий для автора (от 50 символов):")
+    comment = st.text_area(
+        "Комментарий к работе (минимум 50 символов):",
+        key=f"comment_{selected_lab['id']}",
+        placeholder="Опишите сильные стороны работы и что можно улучшить..."
+    )
 
-    if st.button("Отправить рецензию"):
-        ok, message = validate_review(ratings, comment)
-
-        if not ok:
-            st.warning(message)
-
+    # Шаг схемы: «Выставлены ли критерии? -> Да / Нет»
+    if st.button("Отправить оценку", type="primary"):
+        is_valid, err_msg = validate_review(scores, comment)
+        if not is_valid:
+            st.warning(err_msg)
         else:
-            add_review(lab["id"], pseudonym, ratings, comment)
-            st.session_state["review_saved"] = True
-            st.rerun()
+            add_review(selected_lab["id"], pseudonym, scores, comment.strip())
+            st.success("✅ Оценка успешно опубликована! Спасибо за проверку.")
+            if st.button("🏠 Перейти на главную"):
+                st.switch_page("screens/home.py")
