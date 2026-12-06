@@ -25,7 +25,7 @@ DB_NAME = "peercheck.db"
 # - created_at: дата проверки (str/datetime)
 
 def init_db():
-    """Создаёт файл peercheck.db и таблицу submissions, если их ещё нет."""
+    """Создаёт файл peercheck.db и таблицы submissions, reviews и users, если их ещё нет."""
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
 
@@ -51,6 +51,14 @@ def init_db():
     comment TEXT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (lab_id) REFERENCES submissions(id))''')
+
+    cursor.execute(
+    '''CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    pseudonym TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
 
     conn.commit()
     conn.close()
@@ -155,35 +163,65 @@ def get_student_counts(student_token: str) -> tuple[int, int]:
     conn.close()
     return (submitted_count, reviewed_count)
 
-
 # ВРЕМЕННЫЕ ЗАГЛУШКИ до задачи #17: без них экран входа падает с ImportError.
 # В #17 тела этих трёх функций заменяются настоящими запросами к таблице users.
 # Пока заглушки ничего не сохраняют: регистрация сразу выполняет вход под новым
 # псевдонимом, а вход по почте всегда отвечает «Неверная почта или пароль».
 
 def add_user(email: str, password_hash: str, pseudonym: str) -> int:
-    """ЗАГЛУШКА до #17. Пока ничего не сохраняет и возвращает 0 вместо id."""
-    return 0
+    """
+    Добавляет учётную запись в users и возвращает её id.
+    Почту приводит к одному виду: без пробелов по краям и маленькими буквами.
+    """
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
 
+    cursor.execute(
+    "INSERT INTO users (email, password_hash, pseudonym) VALUES (?, ?, ?)",
+    (email.strip().lower(), password_hash, pseudonym))
+
+    user_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return user_id
 
 def get_user_by_email(email: str) -> dict | None:
-    """ЗАГЛУШКА до #17. Пока любую почту считает незарегистрированной: возвращает None."""
-    return None
+    """
+    Ищет учётную запись по почте.
+    Возвращает {"id": ..., "email": ..., "password_hash": ..., "pseudonym": ...}
+    или None, если такой почты нет.
+    """
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
 
+    cursor.execute(
+    "SELECT id, email, password_hash, pseudonym FROM users WHERE email = ?",
+    (email.strip().lower(),))
+
+    row = cursor.fetchone()
+    conn.close()
+
+    return dict(row) if row is not None else None
 
 def pseudonym_exists(pseudonym: str) -> bool:
-    """ЗАГЛУШКА до #17. Пока любой псевдоним считает свободным: возвращает False."""
-    return False
+    """Занят ли псевдоним кем-то из пользователей."""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
 
+    cursor.execute(
+    "SELECT 1 FROM users WHERE pseudonym = ?",
+    (pseudonym,))
+
+    row = cursor.fetchone()
+    conn.close()
+    return row is not None
 
 if __name__ == "__main__":
     init_db()
-    sub_id = add_submission("Енот #100", 1, "uploads/test.pdf")
-    print("Непроверенные до ревью:", get_unreviewed_submissions())
-
-    rev_id = add_review(sub_id, "Лис #200", [5, 4, 5, 3, 4], "Отличная работа, все требования выполнены!")
-    print("Добавлен отзыв ID:", rev_id)
-
-    print("Статистика Енота (сдал, проверил):", get_student_counts("Енот #100"))
-    print("Статистика Лиса (сдал, проверил):", get_student_counts("Лис #200"))
-    print("Отзывы на работы Енота:", get_reviews_for_student("Енот #100"))
+    user_id = add_user("  Ivan@TPU.ru ", "соль$хеш-для-проверки", "Тестовый Енот #111")
+    print("Создан пользователь id:", user_id)
+    print("Поиск по почте в другом регистре:", get_user_by_email("ivan@tpu.ru"))
+    print("Поиск несуществующей почты:", get_user_by_email("nobody@tpu.ru"))
+    print("Псевдоним занят?", pseudonym_exists("Тестовый Енот #111"))
+    print("Свободный псевдоним занят?", pseudonym_exists("Свободный Бобёр #999"))
