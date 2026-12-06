@@ -20,7 +20,7 @@ pseudonym = st.session_state["pseudonym"]
 
 # Шаг схемы: «Список лабораторных работ, открытых к проверке»
 all_submissions = get_unreviewed_submissions()
-available_labs = [sub for sub in all_submissions if sub["author_token"] != pseudonym]
+available_labs = [sub for sub in all_submissions if sub["student_token"] != pseudonym]
 
 if not available_labs:
     st.info("Сейчас нет доступных чужих работ для проверки. Загляни позже!")
@@ -32,7 +32,7 @@ if not available_labs:
 selected_lab = st.selectbox(
     "Выберите лабораторную работу из списка открытых к проверке:",
     options=available_labs,
-    format_func=lambda sub: f"Работа #{sub['id']} — Лабораторная №{sub['lab_number']} (автор: {sub['author_token']})"
+    format_func=lambda sub: f"Работа #{sub['id']} — Лабораторная №{sub['lab_number']} (автор: {sub['student_token']})"
 )
 
 st.divider()
@@ -77,3 +77,4 @@ with col_form:
             st.success("✅ Оценка успешно опубликована! Спасибо за проверку.")
             if st.button("🏠 Перейти на главную"):
                 st.switch_page("screens/home.py")
+
