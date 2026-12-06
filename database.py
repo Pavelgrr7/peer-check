@@ -220,3 +220,4 @@ if __name__ == "__main__":
     print("Статистика Енота (сдал, проверил):", get_student_counts("Енот #100"))
     print("Статистика Лиса (сдал, проверил):", get_student_counts("Лис #200"))
     print("Отзывы на работы Енота:", get_reviews_for_student("Енот #100"))
+
