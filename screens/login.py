@@ -41,3 +41,4 @@ with tab_register:
             st.session_state["pseudonym"] = pseudonym
             st.rerun()
             
+
