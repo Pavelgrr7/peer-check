@@ -2,6 +2,13 @@ import streamlit as st
 
 from database import add_submission
 from roulette import save_uploaded_pdf
+
+if "pseudonym" not in st.session_state:
+    st.warning("Сначала войди в аккаунт на странице «Вход и регистрация».")
+    st.stop()
+
+pseudonym = st.session_state["pseudonym"]
+
 lab_num = st.selectbox("Номер работы:", [1, 2, 3, 4, 5], format_func=lambda n: f"Лабораторная №{n}")
 anon_confirm = st.checkbox("Я удалил(а) из файла титульный лист и ФИО")
 uploaded_file = st.file_uploader("Отчёт в формате PDF", type=["pdf"])
