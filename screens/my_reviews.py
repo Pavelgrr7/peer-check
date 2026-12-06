@@ -22,7 +22,7 @@ with st.container(border=True):
 st.divider()
 
 # Блок 2: Проверка статуса и архив оценённых работ
-st.subheader("🗂 Архив работ и оценки")
+st.subheader("Архив работ и оценки")
 
 if not can_view_own_reviews(submitted, reviewed):
     if submitted == 0:
@@ -33,7 +33,7 @@ if not can_view_own_reviews(submitted, reviewed):
             f"Доступ к оценкам закрыт: по правилам взаимной проверки нужно проверить чужих работ не меньше, чем сдал своих. "
             f"Осталось проверить: **{remaining}**."
         )
-    if st.button("🏠 Перейти на главную"):
+    if st.button("🏠Перейти на главную"):
         st.switch_page("screens/home.py")
     st.stop()
 
@@ -41,7 +41,7 @@ reviews = get_reviews_for_student(pseudonym)
 
 # Ветка схемы: «Выставлена ли оценка? -> Нет / Да»
 if not reviews:
-    st.info("⏳ Оценка ещё не выставлена: твои работы находятся на проверке у других студентов. Загляни позже!")
+    st.info("⏳Оценка ещё не выставлена: твои работы находятся на проверке у других студентов. Загляни позже!")
 else:
     st.success(f"Готово! По вашим работам выставлено оценок: {len(reviews)}")
     for review in reviews:
@@ -62,5 +62,5 @@ else:
 
 st.write("")
 # Ветка схемы: «Перейти на главную»
-if st.button("🏠 Перейти на главную", type="primary"):
+if st.button("🏠Перейти на главную", type="primary"):
     st.switch_page("screens/home.py")
