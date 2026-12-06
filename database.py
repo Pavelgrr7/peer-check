@@ -163,11 +163,6 @@ def get_student_counts(student_token: str) -> tuple[int, int]:
     conn.close()
     return (submitted_count, reviewed_count)
 
-# ВРЕМЕННЫЕ ЗАГЛУШКИ до задачи #17: без них экран входа падает с ImportError.
-# В #17 тела этих трёх функций заменяются настоящими запросами к таблице users.
-# Пока заглушки ничего не сохраняют: регистрация сразу выполняет вход под новым
-# псевдонимом, а вход по почте всегда отвечает «Неверная почта или пароль».
-
 def add_user(email: str, password_hash: str, pseudonym: str) -> int:
     """
     Добавляет учётную запись в users и возвращает её id.
